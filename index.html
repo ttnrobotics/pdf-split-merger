@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoPDF Studio — Split & Merge PDFs</title>
+
+  <!-- Libraries: PDF editing, PDF preview, ZIP export -->
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f4fbf6;
+      --bg-soft: #eaf7ee;
+      --card: rgba(255, 255, 255, 0.86);
+      --card-solid: #ffffff;
+      --text: #123022;
+      --muted: #5d7167;
+      --border: rgba(31, 91, 61, 0.14);
+      --primary: #1e8f5c;
+      --primary-dark: #126c43;
+      --primary-soft: #dff5e9;
+      --accent: #9bd978;
+      --danger: #d94848;
+      --warning: #b77b11;
+      --shadow: 0 24px 70px rgba(20, 67, 43, 0.12);
+      --shadow-soft: 0 12px 34px rgba(20, 67, 43, 0.09);
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --focus: 0 0 0 4px rgba(30, 143, 92, 0.18);
+    }
+
+    [data-theme="dark"] {
+      --bg: #08150f;
+      --bg-soft: #10231a;
+      --card: rgba(17, 37, 27, 0.84);
+      --card-solid: #11251b;
+      --text: #e9fff2;
+      --muted: #a9c2b3;
+      --border: rgba(202, 255, 222, 0.13);
+      --primary: #61d99a;
+      --primary-dark: #3fc07d;
+      --primary-soft: rgba(97, 217, 154, 0.12);
+      --accent: #b4ed78;
+      --danger: #ff7676;
+      --warning: #ffd36d;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.36);
+      --shadow-soft: 0 12px 34px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(155, 217, 120, 0.28), transparent 32rem),
+        radial-gradient(circle at top right, rgba(30, 143, 92, 0.18), transparent 30rem),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button,
+    select,
+    input[type="checkbox"] {
+      cursor: pointer;
+    }
+
+    select,
+    input[type="text"],
+    input[type="number"] {
+      color: var(--text);
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      outline: none;
+    }
+
+    select option {
+      color: var(--text);
+      background: var(--card-solid);
+    }
+
+    input::placeholder {
+      color: var(--muted);
+    }
+
+    input:focus,
+    select:focus,
+    button:focus-visible,
+    textarea:focus {
+      box-shadow: var(--focus);
+      outline: none;
+    }
+
+    .app {
+      width: min(1280px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 44px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-soft);
+      position: sticky;
+      top: 14px;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      font-size: 22px;
+      box-shadow: 0 12px 25px rgba(30, 143, 92, 0.24);
+      flex: 0 0 auto;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--card-solid);
+      border-radius: 999px;
+      padding: 10px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .pill:hover {
+      transform: translateY(-1px);
+      border-color: rgba(30, 143, 92, 0.35);
+      background: var(--primary-soft);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+      align-items: stretch;
+      margin: 34px 0 24px;
+    }
+
+    .hero-card,
+    .panel,
+    .stat-card,
+    .drop-zone,
+    .file-card,
+    .tool-card {
+      border: 1px solid var(--border);
+      background: var(--card);
+      backdrop-filter: blur(18px);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero-card {
+      padding: 42px;
+      position: relative;
+      overflow: hidden;
+      min-height: 390px;
+    }
+
+    .hero-card::after {
+      content: "";
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(30, 143, 92, 0.18), rgba(180, 237, 120, 0.2));
+      position: absolute;
+      right: -68px;
+      bottom: -70px;
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+      border: 1px solid rgba(30, 143, 92, 0.18);
+      border-radius: 999px;
+      padding: 9px 13px;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    .hero h2 {
+      margin: 0;
+      font-size: clamp(36px, 6vw, 68px);
+      line-height: 0.95;
+      letter-spacing: -0.075em;
+      max-width: 850px;
+    }
+
+    .hero h2 span {
+      color: var(--primary-dark);
+    }
+
+    .hero-text {
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.72;
+      max-width: 680px;
+      margin: 24px 0 30px;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 2;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 18px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+      min-height: 48px;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      box-shadow: 0 14px 30px rgba(30, 143, 92, 0.24);
+    }
+
+    .btn-secondary {
+      color: var(--text);
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost {
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+      border: 1px solid rgba(30, 143, 92, 0.18);
+    }
+
+    .btn-danger {
+      color: #fff;
+      background: var(--danger);
+    }
+
+    .hero-side {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .stat-card {
+      padding: 22px;
+      min-height: 174px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .stat-card::after {
+      content: "";
+      position: absolute;
+      inset: auto -28px -42px auto;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: var(--primary-soft);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .stat-value {
+      font-size: 36px;
+      font-weight: 900;
+      letter-spacing: -0.06em;
+      margin: 10px 0 5px;
+    }
+
+    .stat-card small {
+      color: var(--muted);
+      line-height: 1.5;
+      position: relative;
+      z-index: 2;
+    }
+
+    .privacy-card {
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .privacy-card h3 {
+      margin: 0;
+      font-size: 25px;
+      letter-spacing: -0.04em;
+    }
+
+    .privacy-card p {
+      color: var(--muted);
+      line-height: 1.65;
+      margin: 0;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 96px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel {
+      padding: 22px;
+    }
+
+    .panel h3,
+    .workspace h3,
+    .tool-card h3 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      letter-spacing: -0.03em;
+    }
+
+    .drop-zone {
+      padding: 24px;
+      min-height: 240px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border-style: dashed;
+      border-width: 2px;
+      transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+    }
+
+    .drop-zone.dragover {
+      transform: scale(1.01);
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .drop-icon {
+      width: 74px;
+      height: 74px;
+      margin: 0 auto 18px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, var(--primary-soft), rgba(180, 237, 120, 0.25));
+      display: grid;
+      place-items: center;
+      font-size: 34px;
+    }
+
+    .drop-zone h3 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .drop-zone p {
+      color: var(--muted);
+      margin: 0 auto 18px;
+      max-width: 310px;
+      line-height: 1.55;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 6px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 900;
+      border-radius: 999px;
+      padding: 12px 14px;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .tab.active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      box-shadow: 0 10px 20px rgba(30, 143, 92, 0.22);
+    }
+
+    .tool-card {
+      padding: 24px;
+      margin-bottom: 18px;
+      display: none;
+    }
+
+    .tool-card.active {
+      display: block;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label,
+    .field-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .help {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      margin-top: 8px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin-top: 11px;
+    }
+
+    .checkbox-row input {
+      margin-top: 3px;
+      accent-color: var(--primary);
+    }
+
+    .button-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    .workspace {
+      min-width: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar h2 {
+      margin: 0;
+      font-size: 30px;
+      letter-spacing: -0.06em;
+    }
+
+    .file-list {
+      display: grid;
+      gap: 14px;
+    }
+
+    .empty-state {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-xl);
+      padding: 38px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--card);
+    }
+
+    .file-card {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 86px minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .thumb-wrap {
+      width: 86px;
+      height: 112px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .thumb-wrap canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-fallback {
+      font-size: 28px;
+    }
+
+    .file-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .file-name {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 9px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .file-meta {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .progress-shell {
+      margin-top: 12px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-dark), var(--accent));
+      transition: width 0.2s ease;
+    }
+
+    .file-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 40px);
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--card-solid);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: var(--primary-soft);
+      border-color: rgba(30, 143, 92, 0.32);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .log-box {
+      max-height: 210px;
+      overflow: auto;
+      display: grid;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .log-item:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      display: grid;
+      gap: 10px;
+      width: min(380px, calc(100vw - 40px));
+      pointer-events: none;
+    }
+
+    .toast-message {
+      pointer-events: auto;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--card-solid);
+      color: var(--text);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      animation: slideIn 0.26s ease both;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.46);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 20px;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal {
+      width: min(560px, 100%);
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 26px;
+    }
+
+    .modal h3 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .modal p {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      margin-top: 34px;
+      line-height: 1.6;
+      font-size: 13px;
+    }
+
+    .mobile-only {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .hero,
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      .hero-card {
+        padding: 32px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .app {
+        width: min(100% - 20px, 1280px);
+        padding-top: 12px;
+      }
+
+      .topbar {
+        border-radius: 22px;
+        align-items: flex-start;
+      }
+
+      .brand p,
+      .desktop-only {
+        display: none;
+      }
+
+      .mobile-only {
+        display: inline-flex;
+      }
+
+      .hero-card {
+        padding: 26px;
+        min-height: auto;
+      }
+
+      .stat-grid,
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-side {
+        grid-template-rows: auto;
+      }
+
+      .file-card {
+        grid-template-columns: 72px minmax(0, 1fr);
+      }
+
+      .thumb-wrap {
+        width: 72px;
+        height: 96px;
+      }
+
+      .file-actions {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .icon-btn {
+        width: 100%;
+      }
+
+      .toolbar {
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="app">
+    <header class="topbar" aria-label="Top navigation">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">🌿</div>
+        <div>
+          <h1>EcoPDF Studio</h1>
+          <p>Private, browser-based PDF split & merge tool</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="pill" id="themeToggle" type="button" aria-label="Toggle dark mode">🌙 <span class="desktop-only">Dark mode</span></button>
+        <button class="pill" id="privacyBtn" type="button">🔒 <span class="desktop-only">Privacy</span></button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-card">
+        <div class="eyebrow">🍃 Low-waste workflow · No upload needed</div>
+        <h2>Split and merge PDFs with a <span>clean green</span> interface.</h2>
+        <p class="hero-text">
+          Drag PDFs into the workspace, reorder them, merge them into one clean file, or split pages by custom ranges. Everything runs locally in your browser for better privacy and less server energy.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" type="button" id="heroUploadBtn">📄 Add PDF files</button>
+          <button class="btn btn-secondary" type="button" id="scrollToToolsBtn">🛠️ Open tools</button>
+        </div>
+      </div>
+
+      <div class="hero-side">
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div>
+              <div class="stat-label">Pages loaded</div>
+              <div class="stat-value" id="pagesLoaded">0</div>
+            </div>
+            <small>Use this to estimate digital pages handled instead of printing.</small>
+          </div>
+          <div class="stat-card">
+            <div>
+              <div class="stat-label">Paper saved</div>
+              <div class="stat-value" id="paperSaved">0</div>
+            </div>
+            <small>Approximate sheets saved by editing PDFs digitally.</small>
+          </div>
+        </div>
+        <div class="privacy-card panel">
+          <h3>Designed for privacy and sustainability</h3>
+          <p>
+            Your PDFs are processed on your device. For most workflows, files do not need to leave the browser, reducing upload time, server load, and unnecessary paper use.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <main class="main-grid" id="tools">
+      <aside class="sidebar">
+        <section class="drop-zone" id="dropZone" tabindex="0" aria-label="PDF upload drop zone">
+          <div>
+            <div class="drop-icon">📥</div>
+            <h3>Drop PDFs here</h3>
+            <p>Choose one PDF for splitting, or multiple PDFs for merging. You can reorder files after upload.</p>
+            <button class="btn btn-primary" type="button" id="chooseFilesBtn">Choose PDF files</button>
+            <input class="hidden-input" id="fileInput" type="file" accept="application/pdf,.pdf" multiple />
+          </div>
+        </section>
+
+        <section class="panel">
+          <h3>Eco dashboard</h3>
+          <div class="field-grid">
+            <div class="stat-card" style="min-height: 124px; padding: 18px; box-shadow: none;">
+              <div class="stat-label">Files</div>
+              <div class="stat-value" id="fileCount" style="font-size: 30px;">0</div>
+              <small>PDFs in workspace</small>
+            </div>
+            <div class="stat-card" style="min-height: 124px; padding: 18px; box-shadow: none;">
+              <div class="stat-label">Size</div>
+              <div class="stat-value" id="totalSize" style="font-size: 30px;">0 MB</div>
+              <small>Total input size</small>
+            </div>
+          </div>
+          <p class="help">Tip: Digital splitting and merging helps avoid printing draft documents only to scan them again.</p>
+        </section>
+
+        <section class="panel">
+          <h3>Activity</h3>
+          <div class="log-box" id="activityLog">
+            <div class="log-item">🌱 Ready. Add PDF files to begin.</div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="workspace">
+        <div class="toolbar">
+          <div>
+            <h2>Workspace</h2>
+            <p class="help" style="margin: 6px 0 0;">Manage files, then choose Merge or Split.</p>
+          </div>
+          <div class="button-row" style="margin-top: 0;">
+            <button class="btn btn-secondary" type="button" id="sortBtn">A–Z sort</button>
+            <button class="btn btn-danger" type="button" id="clearBtn">Clear all</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="PDF tools">
+          <button class="tab active" type="button" data-tool="merge" role="tab" aria-selected="true">Merge PDFs</button>
+          <button class="tab" type="button" data-tool="split" role="tab" aria-selected="false">Split PDF</button>
+        </div>
+
+        <section class="tool-card active" id="mergeTool">
+          <h3>Merge settings</h3>
+          <div class="field-grid">
+            <div class="field">
+              <label for="mergedName">Output file name</label>
+              <input id="mergedName" type="text" value="merged-ecopdf.pdf" />
+            </div>
+            <div class="field">
+              <label for="mergeMode">Merge mode</label>
+              <select id="mergeMode">
+                <option value="all">Merge all pages</option>
+                <option value="odd">Only odd pages from each PDF</option>
+                <option value="even">Only even pages from each PDF</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="mergePageRanges">Optional page ranges per file</label>
+              <input id="mergePageRanges" type="text" placeholder="Example: 1-3,5,8-end. Leave empty to merge all selected pages." />
+              <div class="help">The same range pattern is applied to every PDF before merging. Use “end” for the last page.</div>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="addBlankPages" type="checkbox" />
+            <span>Add one blank separator page between PDFs.</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="addMetadata" type="checkbox" checked />
+            <span>Add clean document metadata such as title, creator, and modification date.</span>
+          </label>
+
+          <div class="button-row">
+            <button class="btn btn-primary" type="button" id="mergeBtn">🌿 Merge PDFs</button>
+            <button class="btn btn-secondary" type="button" id="downloadOrderBtn">⬇️ Download file list</button>
+          </div>
+        </section>
+
+        <section class="tool-card" id="splitTool">
+          <h3>Split settings</h3>
+          <div class="field-grid">
+            <div class="field full">
+              <label for="splitFileSelect">PDF to split</label>
+              <select id="splitFileSelect">
+                <option value="">Upload a PDF first</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="splitMode">Split mode</label>
+              <select id="splitMode">
+                <option value="ranges">Custom page ranges</option>
+                <option value="every">Split every N pages</option>
+                <option value="single">Export each page separately</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="splitEvery">Every N pages</label>
+              <input id="splitEvery" type="number" min="1" step="1" value="1" />
+            </div>
+            <div class="field full" id="rangesField">
+              <label for="splitRanges">Page ranges</label>
+              <input id="splitRanges" type="text" placeholder="Example: 1-2, 3-5, 8, 10-end" />
+              <div class="help">Each comma-separated group becomes a separate PDF in a ZIP file. Example: “1-2, 3-5” creates two PDFs.</div>
+            </div>
+            <div class="field full">
+              <label for="splitBaseName">Output base name</label>
+              <input id="splitBaseName" type="text" value="split-ecopdf" />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="splitAsZip" type="checkbox" checked />
+            <span>Download split results as a ZIP file. Recommended for multiple outputs.</span>
+          </label>
+
+          <div class="button-row">
+            <button class="btn btn-primary" type="button" id="splitBtn">✂️ Split PDF</button>
+            <button class="btn btn-secondary" type="button" id="extractSelectedBtn">📌 Extract selected ranges as one PDF</button>
+          </div>
+        </section>
+
+        <section class="file-list" id="fileList" aria-live="polite">
+          <div class="empty-state">
+            <h3 style="margin: 0 0 8px; color: var(--text);">No PDFs yet</h3>
+            <p style="margin: 0;">Upload files from the left panel to start merging or splitting.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      EcoPDF Studio processes PDFs locally in your browser. For very large or confidential documents, always keep an original backup before editing.
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="privacyModal" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+    <div class="modal">
+      <h3 id="privacyTitle">Privacy note</h3>
+      <p>
+        This website uses browser-side JavaScript libraries to read and write PDFs. In normal use, the selected PDFs stay on your device and are not uploaded to a server by this page.
+      </p>
+      <p>
+        If you publish this website online, use a trusted static hosting provider and avoid adding third-party analytics that upload file information.
+      </p>
+      <div class="button-row">
+        <button class="btn btn-primary" type="button" id="closePrivacyBtn">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const state = {
+      files: [],
+      activeTool: "merge",
+      nextId: 1,
+    };
+
+    const els = {
+      body: document.body,
+      themeToggle: document.getElementById("themeToggle"),
+      privacyBtn: document.getElementById("privacyBtn"),
+      privacyModal: document.getElementById("privacyModal"),
+      closePrivacyBtn: document.getElementById("closePrivacyBtn"),
+      heroUploadBtn: document.getElementById("heroUploadBtn"),
+      scrollToToolsBtn: document.getElementById("scrollToToolsBtn"),
+      chooseFilesBtn: document.getElementById("chooseFilesBtn"),
+      fileInput: document.getElementById("fileInput"),
+      dropZone: document.getElementById("dropZone"),
+      fileList: document.getElementById("fileList"),
+      activityLog: document.getElementById("activityLog"),
+      toast: document.getElementById("toast"),
+      fileCount: document.getElementById("fileCount"),
+      totalSize: document.getElementById("totalSize"),
+      pagesLoaded: document.getElementById("pagesLoaded"),
+      paperSaved: document.getElementById("paperSaved"),
+      clearBtn: document.getElementById("clearBtn"),
+      sortBtn: document.getElementById("sortBtn"),
+      tabs: document.querySelectorAll(".tab"),
+      mergeTool: document.getElementById("mergeTool"),
+      splitTool: document.getElementById("splitTool"),
+      mergeBtn: document.getElementById("mergeBtn"),
+      splitBtn: document.getElementById("splitBtn"),
+      extractSelectedBtn: document.getElementById("extractSelectedBtn"),
+      downloadOrderBtn: document.getElementById("downloadOrderBtn"),
+      mergedName: document.getElementById("mergedName"),
+      mergeMode: document.getElementById("mergeMode"),
+      mergePageRanges: document.getElementById("mergePageRanges"),
+      addBlankPages: document.getElementById("addBlankPages"),
+      addMetadata: document.getElementById("addMetadata"),
+      splitFileSelect: document.getElementById("splitFileSelect"),
+      splitMode: document.getElementById("splitMode"),
+      splitEvery: document.getElementById("splitEvery"),
+      splitRanges: document.getElementById("splitRanges"),
+      splitBaseName: document.getElementById("splitBaseName"),
+      splitAsZip: document.getElementById("splitAsZip"),
+      rangesField: document.getElementById("rangesField"),
+    };
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 MB";
+      const units = ["B", "KB", "MB", "GB"];
+      const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      const value = bytes / Math.pow(1024, index);
+      return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+    }
+
+    function cleanFileName(name, fallback = "ecopdf.pdf") {
+      const safe = String(name || fallback)
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, "-")
+        .replace(/\s+/g, "-");
+      return safe.toLowerCase().endsWith(".pdf") ? safe : `${safe || fallback}.pdf`;
+    }
+
+    function cleanBaseName(name, fallback = "ecopdf") {
+      return String(name || fallback)
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, "-")
+        .replace(/\s+/g, "-") || fallback;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function showToast(message, icon = "🌿") {
+      const item = document.createElement("div");
+      item.className = "toast-message";
+      item.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+      els.toast.appendChild(item);
+      setTimeout(() => {
+        item.style.opacity = "0";
+        item.style.transform = "translateY(10px)";
+        setTimeout(() => item.remove(), 250);
+      }, 3500);
+    }
+
+    function logActivity(message, icon = "🌱") {
+      const item = document.createElement("div");
+      item.className = "log-item";
+      item.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+      els.activityLog.prepend(item);
+      while (els.activityLog.children.length > 8) {
+        els.activityLog.lastElementChild.remove();
+      }
+    }
+
+    function updateStats() {
+      const fileCount = state.files.length;
+      const totalBytes = state.files.reduce((sum, item) => sum + item.file.size, 0);
+      const totalPages = state.files.reduce((sum, item) => sum + (item.pageCount || 0), 0);
+
+      els.fileCount.textContent = fileCount;
+      els.totalSize.textContent = formatBytes(totalBytes);
+      els.pagesLoaded.textContent = totalPages;
+      els.paperSaved.textContent = Math.ceil(totalPages / 2);
+    }
+
+    function setProgress(id, value) {
+      const item = state.files.find((file) => file.id === id);
+      if (item) item.progress = value;
+      const bar = document.querySelector(`[data-progress="${id}"]`);
+      if (bar) bar.style.width = `${Math.max(0, Math.min(100, value))}%`;
+    }
+
+    async function readFileArrayBuffer(file) {
+      return await file.arrayBuffer();
+    }
+
+    async function getPdfPageCount(arrayBuffer) {
+      const pdf = await PDFDocument.load(arrayBuffer.slice(0));
+      return pdf.getPageCount();
+    }
+
+    async function renderThumbnail(arrayBuffer, canvas) {
+      try {
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 0.28 });
+        const context = canvas.getContext("2d");
+        canvas.width = Math.max(1, viewport.width);
+        canvas.height = Math.max(1, viewport.height);
+        await page.render({ canvasContext: context, viewport }).promise;
+      } catch (error) {
+        const parent = canvas.parentElement;
+        parent.innerHTML = `<span class="thumb-fallback">📄</span>`;
+      }
+    }
+
+    async function addFiles(fileList) {
+      const pdfFiles = Array.from(fileList).filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+
+      if (!pdfFiles.length) {
+        showToast("Please choose valid PDF files only.", "⚠️");
+        return;
+      }
+
+      for (const file of pdfFiles) {
+        const id = state.nextId++;
+        const entry = {
+          id,
+          file,
+          name: file.name,
+          size: file.size,
+          arrayBuffer: null,
+          pageCount: 0,
+          progress: 12,
+          error: "",
+        };
+        state.files.push(entry);
+        renderFiles();
+
+        try {
+          entry.arrayBuffer = await readFileArrayBuffer(file);
+          setProgress(id, 42);
+          entry.pageCount = await getPdfPageCount(entry.arrayBuffer);
+          setProgress(id, 100);
+          logActivity(`Loaded ${file.name} with ${entry.pageCount} page(s).`, "📄");
+        } catch (error) {
+          entry.error = "Could not read this PDF. It may be encrypted or damaged.";
+          setProgress(id, 100);
+          logActivity(`Could not read ${file.name}.`, "⚠️");
+        }
+        renderFiles();
+      }
+
+      updateStats();
+      updateSplitSelect();
+      showToast(`${pdfFiles.length} PDF file(s) added successfully.`);
+    }
+
+    function renderFiles() {
+      updateStats();
+      updateSplitSelect();
+
+      if (!state.files.length) {
+        els.fileList.innerHTML = `
+          <div class="empty-state">
+            <h3 style="margin: 0 0 8px; color: var(--text);">No PDFs yet</h3>
+            <p style="margin: 0;">Upload files from the left panel to start merging or splitting.</p>
+          </div>
+        `;
+        return;
+      }
+
+      els.fileList.innerHTML = "";
+
+      state.files.forEach((item, index) => {
+        const card = document.createElement("article");
+        card.className = "file-card";
+        card.setAttribute("draggable", "true");
+        card.dataset.id = item.id;
+
+        const pageText = item.error ? "Error" : item.pageCount ? `${item.pageCount} page${item.pageCount > 1 ? "s" : ""}` : "Reading...";
+        const progress = item.progress || 0;
+
+        card.innerHTML = `
+          <div class="thumb-wrap" data-thumb-wrap="${item.id}">
+            <canvas data-thumb="${item.id}" aria-label="PDF thumbnail"></canvas>
+          </div>
+          <div class="file-info">
+            <div class="file-title-row">
+              <div class="file-name" title="${item.name}">${item.name}</div>
+              <span class="badge">${pageText}</span>
+              <span class="badge">${formatBytes(item.size)}</span>
+            </div>
+            <div class="file-meta">
+              Position ${index + 1} of ${state.files.length}${item.error ? ` · ${item.error}` : ""}
+            </div>
+            <div class="progress-shell" aria-hidden="true">
+              <div class="progress-bar" data-progress="${item.id}" style="width:${progress}%"></div>
+            </div>
+          </div>
+          <div class="file-actions" aria-label="File actions">
+            <button class="icon-btn" type="button" title="Move up" data-action="up" data-id="${item.id}" ${index === 0 ? "disabled" : ""}>↑</button>
+            <button class="icon-btn" type="button" title="Move down" data-action="down" data-id="${item.id}" ${index === state.files.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="icon-btn" type="button" title="Duplicate" data-action="duplicate" data-id="${item.id}">⧉</button>
+            <button class="icon-btn" type="button" title="Remove" data-action="remove" data-id="${item.id}">×</button>
+          </div>
+        `;
+
+        els.fileList.appendChild(card);
+
+        if (item.arrayBuffer) {
+          const canvas = card.querySelector(`[data-thumb="${item.id}"]`);
+          renderThumbnail(item.arrayBuffer, canvas);
+        }
+      });
+
+      attachFileActionListeners();
+      attachDragSortListeners();
+    }
+
+    function updateSplitSelect() {
+      const selected = els.splitFileSelect.value;
+      els.splitFileSelect.innerHTML = "";
+
+      if (!state.files.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Upload a PDF first";
+        els.splitFileSelect.appendChild(option);
+        return;
+      }
+
+      state.files.forEach((item) => {
+        const option = document.createElement("option");
+        option.value = String(item.id);
+        option.textContent = `${item.name} (${item.pageCount || "..."} pages)`;
+        els.splitFileSelect.appendChild(option);
+      });
+
+      if (state.files.some((item) => String(item.id) === selected)) {
+        els.splitFileSelect.value = selected;
+      }
+    }
+
+    function attachFileActionListeners() {
+      document.querySelectorAll("[data-action]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const id = Number(button.dataset.id);
+          const action = button.dataset.action;
+          const index = state.files.findIndex((item) => item.id === id);
+          if (index < 0) return;
+
+          if (action === "up" && index > 0) {
+            [state.files[index - 1], state.files[index]] = [state.files[index], state.files[index - 1]];
+            renderFiles();
+          }
+
+          if (action === "down" && index < state.files.length - 1) {
+            [state.files[index], state.files[index + 1]] = [state.files[index + 1], state.files[index]];
+            renderFiles();
+          }
+
+          if (action === "duplicate") {
+            const original = state.files[index];
+            state.files.splice(index + 1, 0, {
+              ...original,
+              id: state.nextId++,
+              name: `${original.name.replace(/\.pdf$/i, "")} copy.pdf`,
+            });
+            renderFiles();
+            logActivity(`Duplicated ${original.name} in the merge order.`, "⧉");
+          }
+
+          if (action === "remove") {
+            const removed = state.files.splice(index, 1)[0];
+            renderFiles();
+            logActivity(`Removed ${removed.name}.`, "🗑️");
+          }
+        });
+      });
+    }
+
+    function attachDragSortListeners() {
+      const cards = document.querySelectorAll(".file-card");
+      let draggedId = null;
+
+      cards.forEach((card) => {
+        card.addEventListener("dragstart", () => {
+          draggedId = Number(card.dataset.id);
+          card.style.opacity = "0.55";
+        });
+
+        card.addEventListener("dragend", () => {
+          draggedId = null;
+          card.style.opacity = "1";
+        });
+
+        card.addEventListener("dragover", (event) => {
+          event.preventDefault();
+        });
+
+        card.addEventListener("drop", (event) => {
+          event.preventDefault();
+          const targetId = Number(card.dataset.id);
+          if (!draggedId || draggedId === targetId) return;
+
+          const fromIndex = state.files.findIndex((item) => item.id === draggedId);
+          const toIndex = state.files.findIndex((item) => item.id === targetId);
+          const [moved] = state.files.splice(fromIndex, 1);
+          state.files.splice(toIndex, 0, moved);
+          renderFiles();
+        });
+      });
+    }
+
+    function parsePageGroups(input, pageCount, allowEmpty = false) {
+      const text = String(input || "").trim();
+
+      if (!text && allowEmpty) {
+        return [Array.from({ length: pageCount }, (_, i) => i)];
+      }
+
+      if (!text) {
+        throw new Error("Please enter page ranges, for example: 1-3,5,8-end.");
+      }
+
+      const groups = text.split(",").map((part) => part.trim()).filter(Boolean);
+      if (!groups.length) {
+        throw new Error("No valid page ranges were found.");
+      }
+
+      return groups.map((group) => {
+        const match = group.match(/^(\d+|end)(?:\s*-\s*(\d+|end))?$/i);
+        if (!match) {
+          throw new Error(`Invalid range: ${group}`);
+        }
+
+        const startRaw = match[1].toLowerCase();
+        const endRaw = (match[2] || match[1]).toLowerCase();
+        const start = startRaw === "end" ? pageCount : Number(startRaw);
+        const end = endRaw === "end" ? pageCount : Number(endRaw);
+
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < 1 || start > pageCount || end > pageCount || start > end) {
+          throw new Error(`Range ${group} is outside the PDF page limit of ${pageCount} pages.`);
+        }
+
+        return Array.from({ length: end - start + 1 }, (_, i) => start + i - 1);
+      });
+    }
+
+    function filterPageIndexes(indexes, mode) {
+      if (mode === "odd") return indexes.filter((index) => (index + 1) % 2 === 1);
+      if (mode === "even") return indexes.filter((index) => (index + 1) % 2 === 0);
+      return indexes;
+    }
+
+    async function mergePdfs() {
+      if (!state.files.length) {
+        showToast("Add at least one PDF before merging.", "⚠️");
+        return;
+      }
+
+      const validFiles = state.files.filter((item) => item.arrayBuffer && !item.error);
+      if (!validFiles.length) {
+        showToast("No readable PDF files are available.", "⚠️");
+        return;
+      }
+
+      try {
+        els.mergeBtn.disabled = true;
+        els.mergeBtn.textContent = "Merging...";
+
+        const outputPdf = await PDFDocument.create();
+        const mergeRangeInput = els.mergePageRanges.value.trim();
+        let appendedDocuments = 0;
+
+        for (let i = 0; i < validFiles.length; i++) {
+          const item = validFiles[i];
+          const sourcePdf = await PDFDocument.load(item.arrayBuffer.slice(0));
+          const pageCount = sourcePdf.getPageCount();
+          const allIndexes = mergeRangeInput
+            ? parsePageGroups(mergeRangeInput, pageCount, false).flat()
+            : Array.from({ length: pageCount }, (_, pageIndex) => pageIndex);
+          const filteredIndexes = filterPageIndexes(allIndexes, els.mergeMode.value);
+
+          if (!filteredIndexes.length) continue;
+
+          const copiedPages = await outputPdf.copyPages(sourcePdf, filteredIndexes);
+          copiedPages.forEach((page) => outputPdf.addPage(page));
+          appendedDocuments++;
+
+          if (els.addBlankPages.checked && i < validFiles.length - 1) {
+            const blank = outputPdf.addPage();
+            const { width, height } = blank.getSize();
+            const font = await outputPdf.embedFont(StandardFonts.Helvetica);
+            blank.drawText("EcoPDF separator page", {
+              x: 48,
+              y: height / 2,
+              size: 13,
+              font,
+              color: rgb(0.24, 0.48, 0.32),
+            });
+          }
+        }
+
+        if (outputPdf.getPageCount() === 0) {
+          throw new Error("The selected merge settings produced no pages.");
+        }
+
+        if (els.addMetadata.checked) {
+          outputPdf.setTitle("Merged PDF created with EcoPDF Studio");
+          outputPdf.setCreator("EcoPDF Studio");
+          outputPdf.setProducer("EcoPDF Studio + pdf-lib");
+          outputPdf.setModificationDate(new Date());
+        }
+
+        const pdfBytes = await outputPdf.save();
+        const filename = cleanFileName(els.mergedName.value, "merged-ecopdf.pdf");
+        downloadBlob(new Blob([pdfBytes], { type: "application/pdf" }), filename);
+        showToast(`Merged ${appendedDocuments} PDF file(s) into ${filename}.`);
+        logActivity(`Created merged file: ${filename}.`, "✅");
+      } catch (error) {
+        showToast(error.message || "Could not merge PDFs.", "⚠️");
+        logActivity(error.message || "Merge failed.", "⚠️");
+      } finally {
+        els.mergeBtn.disabled = false;
+        els.mergeBtn.textContent = "🌿 Merge PDFs";
+      }
+    }
+
+    function buildSplitGroups(pageCount) {
+      const mode = els.splitMode.value;
+
+      if (mode === "ranges") {
+        return parsePageGroups(els.splitRanges.value, pageCount, false);
+      }
+
+      if (mode === "single") {
+        return Array.from({ length: pageCount }, (_, i) => [i]);
+      }
+
+      const n = Math.max(1, Number(els.splitEvery.value || 1));
+      const groups = [];
+      for (let start = 0; start < pageCount; start += n) {
+        groups.push(Array.from({ length: Math.min(n, pageCount - start) }, (_, i) => start + i));
+      }
+      return groups;
+    }
+
+    async function createPdfFromIndexes(sourcePdf, indexes) {
+      const outputPdf = await PDFDocument.create();
+      const pages = await outputPdf.copyPages(sourcePdf, indexes);
+      pages.forEach((page) => outputPdf.addPage(page));
+      outputPdf.setCreator("EcoPDF Studio");
+      outputPdf.setProducer("EcoPDF Studio + pdf-lib");
+      outputPdf.setModificationDate(new Date());
+      return await outputPdf.save();
+    }
+
+    async function splitPdf() {
+      const id = Number(els.splitFileSelect.value);
+      const item = state.files.find((file) => file.id === id);
+
+      if (!item || !item.arrayBuffer || item.error) {
+        showToast("Choose a readable PDF to split.", "⚠️");
+        return;
+      }
+
+      try {
+        els.splitBtn.disabled = true;
+        els.splitBtn.textContent = "Splitting...";
+
+        const sourcePdf = await PDFDocument.load(item.arrayBuffer.slice(0));
+        const pageCount = sourcePdf.getPageCount();
+        const groups = buildSplitGroups(pageCount);
+        const baseName = cleanBaseName(els.splitBaseName.value, "split-ecopdf");
+
+        if (!groups.length) {
+          throw new Error("No split groups were generated.");
+        }
+
+        if (groups.length === 1 && !els.splitAsZip.checked) {
+          const bytes = await createPdfFromIndexes(sourcePdf, groups[0]);
+          downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${baseName}-pages-${groups[0][0] + 1}-${groups[0][groups[0].length - 1] + 1}.pdf`);
+        } else {
+          const zip = new JSZip();
+          for (let i = 0; i < groups.length; i++) {
+            const indexes = groups[i];
+            const bytes = await createPdfFromIndexes(sourcePdf, indexes);
+            const first = indexes[0] + 1;
+            const last = indexes[indexes.length - 1] + 1;
+            zip.file(`${baseName}-${String(i + 1).padStart(2, "0")}-pages-${first}-${last}.pdf`, bytes);
+          }
+          const zipBlob = await zip.generateAsync({ type: "blob" });
+          downloadBlob(zipBlob, `${baseName}.zip`);
+        }
+
+        showToast(`Split ${item.name} into ${groups.length} file(s).`);
+        logActivity(`Split ${item.name} into ${groups.length} output file(s).`, "✂️");
+      } catch (error) {
+        showToast(error.message || "Could not split PDF.", "⚠️");
+        logActivity(error.message || "Split failed.", "⚠️");
+      } finally {
+        els.splitBtn.disabled = false;
+        els.splitBtn.textContent = "✂️ Split PDF";
+      }
+    }
+
+    async function extractRangesAsSinglePdf() {
+      const id = Number(els.splitFileSelect.value);
+      const item = state.files.find((file) => file.id === id);
+
+      if (!item || !item.arrayBuffer || item.error) {
+        showToast("Choose a readable PDF first.", "⚠️");
+        return;
+      }
+
+      try {
+        els.extractSelectedBtn.disabled = true;
+        els.extractSelectedBtn.textContent = "Extracting...";
+
+        const sourcePdf = await PDFDocument.load(item.arrayBuffer.slice(0));
+        const groups = els.splitMode.value === "ranges"
+          ? parsePageGroups(els.splitRanges.value, sourcePdf.getPageCount(), false)
+          : buildSplitGroups(sourcePdf.getPageCount());
+        const indexes = groups.flat();
+        const bytes = await createPdfFromIndexes(sourcePdf, indexes);
+        const baseName = cleanBaseName(els.splitBaseName.value, "extracted-ecopdf");
+
+        downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${baseName}-extracted.pdf`);
+        showToast(`Extracted ${indexes.length} page(s) as one PDF.`);
+        logActivity(`Extracted selected pages from ${item.name}.`, "📌");
+      } catch (error) {
+        showToast(error.message || "Could not extract pages.", "⚠️");
+      } finally {
+        els.extractSelectedBtn.disabled = false;
+        els.extractSelectedBtn.textContent = "📌 Extract selected ranges as one PDF";
+      }
+    }
+
+    function downloadOrder() {
+      if (!state.files.length) {
+        showToast("There are no files in the workspace.", "⚠️");
+        return;
+      }
+
+      const lines = [
+        "EcoPDF Studio merge order",
+        `Generated: ${new Date().toLocaleString()}`,
+        "",
+        ...state.files.map((item, index) => `${index + 1}. ${item.name} — ${item.pageCount || 0} page(s), ${formatBytes(item.size)}`),
+      ];
+
+      downloadBlob(new Blob([lines.join("\n")], { type: "text/plain" }), "ecopdf-file-order.txt");
+      logActivity("Downloaded the current file order list.", "⬇️");
+    }
+
+    function setTool(tool) {
+      state.activeTool = tool;
+      els.tabs.forEach((tab) => {
+        const active = tab.dataset.tool === tool;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      els.mergeTool.classList.toggle("active", tool === "merge");
+      els.splitTool.classList.toggle("active", tool === "split");
+    }
+
+    function bindEvents() {
+      els.themeToggle.addEventListener("click", () => {
+        const isDark = els.body.dataset.theme === "dark";
+        els.body.dataset.theme = isDark ? "light" : "dark";
+        els.themeToggle.innerHTML = isDark ? "🌙 <span class=\"desktop-only\">Dark mode</span>" : "☀️ <span class=\"desktop-only\">Light mode</span>";
+      });
+
+      els.privacyBtn.addEventListener("click", () => els.privacyModal.classList.add("show"));
+      els.closePrivacyBtn.addEventListener("click", () => els.privacyModal.classList.remove("show"));
+      els.privacyModal.addEventListener("click", (event) => {
+        if (event.target === els.privacyModal) els.privacyModal.classList.remove("show");
+      });
+
+      els.chooseFilesBtn.addEventListener("click", () => els.fileInput.click());
+      els.heroUploadBtn.addEventListener("click", () => els.fileInput.click());
+      els.fileInput.addEventListener("change", (event) => addFiles(event.target.files));
+
+      els.scrollToToolsBtn.addEventListener("click", () => document.getElementById("tools").scrollIntoView({ behavior: "smooth" }));
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        els.dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          els.dropZone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        els.dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          els.dropZone.classList.remove("dragover");
+        });
+      });
+
+      els.dropZone.addEventListener("drop", (event) => addFiles(event.dataTransfer.files));
+      els.dropZone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          els.fileInput.click();
+        }
+      });
+
+      els.tabs.forEach((tab) => tab.addEventListener("click", () => setTool(tab.dataset.tool)));
+
+      els.clearBtn.addEventListener("click", () => {
+        state.files = [];
+        renderFiles();
+        logActivity("Workspace cleared.", "🧹");
+      });
+
+      els.sortBtn.addEventListener("click", () => {
+        state.files.sort((a, b) => a.name.localeCompare(b.name));
+        renderFiles();
+        logActivity("Sorted files alphabetically.", "🔤");
+      });
+
+      els.mergeBtn.addEventListener("click", mergePdfs);
+      els.splitBtn.addEventListener("click", splitPdf);
+      els.extractSelectedBtn.addEventListener("click", extractRangesAsSinglePdf);
+      els.downloadOrderBtn.addEventListener("click", downloadOrder);
+
+      els.splitMode.addEventListener("change", () => {
+        const mode = els.splitMode.value;
+        els.rangesField.style.display = mode === "ranges" ? "grid" : "none";
+        els.splitEvery.closest(".field").style.display = mode === "every" ? "grid" : "none";
+      });
+
+      els.splitMode.dispatchEvent(new Event("change"));
+    }
+
+    bindEvents();
+    renderFiles();
+  </script>
+</body>
+</html>
